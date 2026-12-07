@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Workout diary: add menu -->
+    <string name="wk_all_exercises">Todos los ejercicios</string>
+    <string name="wk_copy_from_day">Copiar de otro día</string>
+    <string name="wk_cd_add_workout">Agregar ejercicio</string>
+
+    <!-- Workout diary: calorie burn hero -->
+    <string name="wk_metric_sets">Series</string>
+    <string name="wk_metric_workouts">Entrenos</string>
+    <string name="wk_metric_reps">Reps</string>
+    <string name="wk_metric_burn">Quemadas</string>
+    <string name="wk_calculating">Guardando…</string>
+    <string name="wk_calculate">Terminé el entreno</string>
+    <string name="wk_calorie_burn_caps">GUARDAR ENTRENO</string>
+    <string name="wk_cd_calculating">Calculando calorías quemadas</string>
+    <string name="wk_cd_calculate">Marcar el entreno como hecho y guardar las calorías</string>
+    <string name="wk_log_first_title">Registra tu entrenamiento primero</string>
+    <string name="wk_notice_calculate_body">Marca al menos una serie (pon sus repeticiones) o detén y guarda el cronómetro de un ejercicio, y luego toca Terminé el entreno.</string>
+
+    <!-- Workout diary: day header and empty state -->
+    <plurals name="wk_workout_count">
+        <item quantity="one">%d ejercicio</item>
+        <item quantity="other">%d ejercicios</item>
+    </plurals>
+    <string name="wk_empty_title">Sin ejercicios registrados</string>
+    <string name="wk_empty_hint">Usa + para elegir ejercicios para este día (%1$s)</string>
+
+    <!-- Dates -->
+    <string name="wk_today">Hoy</string>
+    <string name="wk_tomorrow">Mañana</string>
+    <string name="wk_yesterday">Ayer</string>
+    <string name="wk_selected_day">Día seleccionado</string>
+
+    <!-- Swipe actions -->
+    <string name="wk_swipe_unsave">Quitar</string>
+
+    <!-- Exercise card -->
+    <string name="wk_cd_open_instructions">Abrir instrucciones del ejercicio</string>
+    <string name="wk_last_time">Última vez: %1$s</string>
+    <string name="wk_history">Historial</string>
+    <string name="wk_cd_remove_set">Quitar serie</string>
+    <string name="wk_cd_add_set">Agregar serie en blanco</string>
+    <plurals name="wk_set_count">
+        <item quantity="one">%d serie</item>
+        <item quantity="other">%d series</item>
+    </plurals>
+    <string name="wk_cd_unsave_exercise">Quitar ejercicio de guardados</string>
+    <string name="wk_cd_save_exercise">Guardar ejercicio</string>
+    <string name="wk_cd_remove_exercise">Quitar ejercicio</string>
+    <string name="wk_set_number">Serie %1$d</string>
+    <string name="wk_placeholder_reps">Reps</string>
+    <string name="wk_placeholder_rpe">RPE</string>
+
+    <!-- Exercise timer -->
+    <string name="wk_cd_start_timer">Iniciar cronómetro de %1$s</string>
+    <string name="wk_cd_timer_options">Opciones del cronómetro de %1$s, %2$s, %3$s</string>
+    <string name="wk_timer_running">en marcha</string>
+    <string name="wk_timer_saved">guardado</string>
+    <string name="wk_timer_paused">en pausa</string>
+    <string name="wk_timer_pause">Pausar</string>
+    <string name="wk_timer_resume">Reanudar</string>
+    <string name="wk_timer_stop_save">Detener y guardar</string>
+    <string name="wk_timer_restart">Reiniciar cronómetro</string>
+    <string name="wk_timer_discard">Descartar cronómetro</string>
+    <string name="wk_timer_restart_title">¿Reiniciar el cronómetro?</string>
+    <string name="wk_timer_discard_title">¿Descartar el cronómetro?</string>
+    <string name="wk_timer_clear_message">Esto borra el tiempo registrado de %1$s.</string>
+    <string name="wk_restart">Reiniciar</string>
+
+    <!-- Workouts screen -->
+    <string name="wk_filter_body_part">Grupo muscular</string>
+    <string name="wk_cd_show_library">Mostrar biblioteca de ejercicios</string>
+    <string name="wk_cd_show_log">Mostrar registro de entrenamiento</string>
+    <string name="wk_edit">Editar</string>
+
+    <!-- Exercise history sheet -->
+    <string name="wk_no_lift_history">Aún no hay historial de levantamientos</string>
+
+    <!-- RPE scales -->
+    <string name="wk_rpe_strength">Fuerza 1–10</string>
+    <string name="wk_rpe_cr10">CR10 0–10</string>
+    <string name="wk_rpe_borg">Borg 6–20</string>
+
+    <!-- Training splits -->
+    <string name="wk_split_push_pull_legs">Empuje / Tirón / Piernas</string>
+    <string name="wk_split_upper_lower">Tren superior / inferior</string>
+    <string name="wk_split_body_part">Rutina por grupo muscular</string>
+    <string name="wk_split_arnold">Rutina Arnold</string>
+    <string name="wk_split_push_pull">Empuje / Tirón</string>
+    <string name="wk_split_antagonist">Rutina de antagonistas</string>
+    <string name="wk_split_hybrid">Rutina híbrida</string>
+    <string name="wk_split_full_body">Cuerpo completo</string>
+    <string name="wk_split_custom">Personalizada</string>
+
+    <!-- Split day groups -->
+    <string name="wk_group_push">Empuje</string>
+    <string name="wk_group_pull">Tirón</string>
+    <string name="wk_group_legs">Piernas</string>
+    <string name="wk_group_core">Core</string>
+    <string name="wk_group_upper">Tren superior</string>
+    <string name="wk_group_lower">Tren inferior</string>
+    <string name="wk_group_chest">Pecho</string>
+    <string name="wk_group_back">Espalda</string>
+    <string name="wk_group_shoulders">Hombros</string>
+    <string name="wk_group_arms">Brazos</string>
+    <string name="wk_group_chest_back">Pecho + espalda</string>
+    <string name="wk_group_shoulders_arms">Hombros + brazos</string>
+    <string name="wk_group_accessory_core">Accesorios/Core</string>
+    <string name="wk_group_biceps_triceps">Bíceps + tríceps</string>
+    <string name="wk_group_quads_hams_glutes">Cuádriceps + isquios/glúteos</string>
+    <string name="wk_group_shoulders_lats_traps">Hombros + dorsales/trapecios</string>
+    <string name="wk_group_core_accessory">Core/Accesorios</string>
+    <string name="wk_group_strength_compound">Fuerza/Compuestos</string>
+    <string name="wk_group_accessory_hypertrophy">Accesorios/Hipertrofia</string>
+    <!-- Registro sencillo (principiantes) -->
+    <string name="wk_feel_question">¿Cómo te fue?</string>
+    <string name="wk_feel_easy">Fácil</string>
+    <string name="wk_feel_good">Bien</string>
+    <string name="wk_feel_hard">Al límite</string>
+    <string name="wk_feel_easy_detail">Podía hacer 4 o más repeticiones extra</string>
+    <string name="wk_feel_good_detail">Me quedaban 2–3 repeticiones</string>
+    <string name="wk_feel_hard_detail">0–1 repeticiones más, al límite</string>
+    <string name="wk_feel_clear">Quitar</string>
+    <string name="wk_feel_placeholder">¿Cómo?</string>
+    <string name="wk_cd_set_feel">Cómo se sintió la serie %1$d: %2$s</string>
+    <string name="wk_header_set">Serie</string>
+    <string name="wk_header_weight">Peso (%1$s)</string>
+    <string name="wk_header_reps">Reps</string>
+    <string name="wk_header_effort">Esfuerzo</string>
+    <string name="wk_header_rpe">RPE</string>
+    <string name="wk_header_rest">Descanso</string>
+    <string name="wk_sets_label">Series</string>
+    <string name="wk_timer_label">Duración</string>
+    <string name="wk_guide_title">Cómo registrar un ejercicio</string>
+    <string name="wk_guide_set">Una serie es una ronda del ejercicio. Descansas y haces la siguiente.</string>
+    <string name="wk_guide_reps">Repeticiones (reps) son las veces que hiciste el movimiento en esa serie.</string>
+    <string name="wk_guide_weight">Peso es la carga que usaste. Déjalo vacío si es con tu propio cuerpo. ¿Primera vez? Elige un peso que puedas mover 12–15 veces con buena técnica.</string>
+    <string name="wk_guide_effort">Esfuerzo: toca Fácil, Bien o Al límite. Si te salió Fácil dos sesiones seguidas, sube un poco el peso la próxima vez.</string>
+    <string name="wk_guide_rest">El reloj de arena inicia tu descanso después de una serie. Duración (cronómetro) mide todo el ejercicio, sobre todo para cardio.</string>
+    <string name="wk_guide_dismiss">Entendido</string>
+    <string name="wk_empty_hint_simple">Toca + para añadir un ejercicio, o pídele al Coach una rutina para principiantes para hoy.</string>
+    <string name="settings_simple_logging">Vista sencilla (principiantes)</string>
+    <string name="settings_simple_logging_footer">Las series preguntan Fácil, Bien o Al límite en vez de un número RPE, y muestran una guía corta. Desactívala para la vista experta, donde escribes el RPE.</string>
+    <string name="wk_ask_coach_routine">Pedir rutina al Coach</string>
+    <string name="wk_coach_beginner_prompt">Soy nuevo en el gimnasio. Ármame una rutina sencilla para hoy según mi perfil y lo que he entrenado: empieza con un calentamiento dinámico corto, luego 4–6 ejercicios fáciles de aprender (máquinas o peso corporal están bien) con series y repeticiones, y termina con una vuelta a la calma. Explica cada ejercicio en una línea y propónmelos para el entrenamiento de hoy.</string>
+    <string name="wk_view_simple">Sencilla</string>
+    <string name="wk_view_expert">Experta</string>
+    <string name="wk_extras_warmup_title">Calentamiento sugerido</string>
+    <string name="wk_extras_warmup_body">5–10 minutos antes de empezar: sube las pulsaciones, moviliza y activa los músculos que vas a entrenar hoy. Después haz 1–2 series más ligeras de tu primer ejercicio.</string>
+    <string name="wk_extras_warmup_add">Añadir calentamiento</string>
+    <string name="wk_extras_cooldown_title">Vuelta a la calma tras una sesión dura</string>
+    <string name="wk_extras_cooldown_body">¡Sesión exigente! Unos minutos suaves te ayudan a bajar pulsaciones y sentirte mejor: sigue moviéndote despacio, haz estiramientos suaves y respira lento. Toma agua y algo de proteína.</string>
+    <string name="wk_extras_cooldown_add">Añadir vuelta a la calma</string>
+    <string name="wk_extras_dismiss">Ocultar</string>
+    <string name="wk_guided_start">Entrenar paso a paso</string>
+    <string name="wk_guided_progress">Ejercicio %1$d de %2$d</string>
+    <string name="wk_guided_set">Serie %1$d de %2$d</string>
+    <string name="wk_guided_howto">Cómo se hace</string>
+    <string name="wk_guided_hide_howto">Ocultar cómo se hace</string>
+    <string name="wk_guided_rest">Descanso</string>
+    <string name="wk_guided_skip_rest">Saltar descanso</string>
+    <string name="wk_guided_cardio">Hazlo a un ritmo en el que todavía puedas hablar. Toca Siguiente cuando termines.</string>
+    <string name="wk_guided_next">Siguiente</string>
+    <string name="wk_guided_finish">Terminar por hoy</string>
+    <string name="wk_guided_weight_hint">Escribe las repeticiones que hiciste y el peso (vacío si es con tu cuerpo). Luego dinos cómo te fue.</string>
+    <string name="wk_starter_heading">O empieza con una rutina lista:</string>
+    <string name="wk_starter_gym_title">Cuerpo completo en máquinas</string>
+    <string name="wk_starter_gym_detail">6 máquinas del gimnasio · 2 series de 12–15 · unos 35 min</string>
+    <string name="wk_starter_home_title">En casa, sin material</string>
+    <string name="wk_starter_home_detail">5 ejercicios · 2 series de 10–12 · unos 25 min</string>
+    <string name="wk_starter_gentle_title">Inicio suave o 60+</string>
+    <string name="wk_starter_gentle_detail">Equilibrio y fuerza, de pie o con silla · 2 series · unos 20 min</string>
+    <string name="wk_first_weight_hint">Primera vez: elige un peso que puedas mover 12–15 veces con buena técnica.</string>
+    <string name="wk_header_done">Hecha</string>
+    <string name="wk_cd_set_done">Serie %1$d hecha, iniciar descanso</string>
+    <string name="wk_glossary_title">¿Qué significa?</string>
+    <string name="wk_glossary_set">Serie: un bloque de repeticiones seguidas y luego un descanso. \"3 series de 10\" = 10 repeticiones, descanso, tres veces.</string>
+    <string name="wk_glossary_rep">Repetición: hacer el movimiento una vez, completo.</string>
+    <string name="wk_glossary_rest">Descanso: la pausa entre series, normalmente 1–2 minutos. Toca ✓ al terminar una serie y empieza el contador.</string>
+    <string name="wk_glossary_effort">Esfuerzo: Fácil = te quedaban 4 o más repeticiones; Bien = te quedaban 2–3; Al límite = 0–1 más.</string>
+    <string name="wk_glossary_weight">Peso: la carga que moviste. Déjalo vacío en ejercicios con tu propio cuerpo.</string>
+    <string name="wk_progression_title">Progresión</string>
+    <string name="wk_progression_hint">Pasa al siguiente cuando el actual te resulte fácil 3 series de 12–15 (o 30 s si es de aguantar).</string>
+    <string name="wk_progression_easier">← Más fácil: %1$s</string>
+    <string name="wk_progression_harder">Siguiente paso → %1$s</string>
+    <string name="wk_done">¡Hecho!</string>
+    <string name="wk_done_caps">ENTRENO GUARDADO</string>
+    <string name="wk_done_update">Actualizar entreno</string>
+    <string name="wk_cd_done">Entreno hecho. Toca para guardarlo otra vez</string>
+    <string name="wk_cd_day_done">Entreno hecho</string>
+    <string name="wk_done_at">Entreno hecho · %1$s</string>
+    <string name="wk_done_changed">Cambiaste series después de terminar. Toca Actualizar para guardarlas.</string>
+    <string name="wk_done_hint">Tócalo al terminar para guardarlo y contar sus calorías.</string>
+</resources>

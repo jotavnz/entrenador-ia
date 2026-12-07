@@ -1,0 +1,20 @@
+# Local Android/Gradle state
+**/.gradle/
+**/build/
+**/local.properties
+**/.idea/
+**/.kotlin/
+
+# Signing credentials and local API/OAuth configuration
+**/keystore.properties
+**/oauth.properties
+**/*.jks
+**/*.keystore
+
+# Generated Android packages
+**/*.apk
+**/*.aab
+
+# Native build output
+**/.cxx/
+**/.externalNativeBuild/

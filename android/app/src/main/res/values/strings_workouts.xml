@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Workout diary: add menu -->
+    <string name="wk_all_exercises">All exercises</string>
+    <string name="wk_copy_from_day">Copy from day</string>
+    <string name="wk_cd_add_workout">Add workout</string>
+
+    <!-- Workout diary: calorie burn hero -->
+    <string name="wk_metric_sets">Sets</string>
+    <string name="wk_metric_workouts">Workouts</string>
+    <string name="wk_metric_reps">Reps</string>
+    <string name="wk_metric_burn">Burn</string>
+    <string name="wk_calculating">Saving…</string>
+    <string name="wk_calculate">Finish workout</string>
+    <string name="wk_calorie_burn_caps">SAVE WORKOUT</string>
+    <string name="wk_cd_calculating">Calculating calorie burn</string>
+    <string name="wk_cd_calculate">Mark workout done and save calorie burn</string>
+    <string name="wk_log_first_title">Log your workout first</string>
+    <string name="wk_notice_calculate_body">Tick at least one set (enter its reps) or stop and save an exercise timer, then tap Finish workout.</string>
+
+    <!-- Workout diary: day header and empty state -->
+    <plurals name="wk_workout_count">
+        <item quantity="one">%d workout</item>
+        <item quantity="other">%d workouts</item>
+    </plurals>
+    <string name="wk_empty_title">No workouts logged</string>
+    <string name="wk_empty_hint">Use + to pick %1$s exercises for this day</string>
+
+    <!-- Dates -->
+    <string name="wk_today">Today</string>
+    <string name="wk_tomorrow">Tomorrow</string>
+    <string name="wk_yesterday">Yesterday</string>
+    <string name="wk_selected_day">Selected day</string>
+
+    <!-- Swipe actions -->
+    <string name="wk_swipe_unsave">Unsave</string>
+
+    <!-- Exercise card -->
+    <string name="wk_cd_open_instructions">Open exercise instructions</string>
+    <string name="wk_last_time">Last time: %1$s</string>
+    <string name="wk_history">History</string>
+    <string name="wk_cd_remove_set">Remove set</string>
+    <string name="wk_cd_add_set">Add blank set</string>
+    <plurals name="wk_set_count">
+        <item quantity="one">%d set</item>
+        <item quantity="other">%d sets</item>
+    </plurals>
+    <string name="wk_cd_unsave_exercise">Unsave exercise</string>
+    <string name="wk_cd_save_exercise">Save exercise</string>
+    <string name="wk_cd_remove_exercise">Remove exercise</string>
+    <string name="wk_set_number">Set %1$d</string>
+    <string name="wk_placeholder_reps">Reps</string>
+    <string name="wk_placeholder_rpe">RPE</string>
+
+    <!-- Exercise timer -->
+    <string name="wk_cd_start_timer">Start timer for %1$s</string>
+    <string name="wk_cd_timer_options">Timer options for %1$s, %2$s, %3$s</string>
+    <string name="wk_timer_running">running</string>
+    <string name="wk_timer_saved">saved</string>
+    <string name="wk_timer_paused">paused</string>
+    <string name="wk_timer_pause">Pause</string>
+    <string name="wk_timer_resume">Resume</string>
+    <string name="wk_timer_stop_save">Stop &amp; save</string>
+    <string name="wk_timer_restart">Restart timer</string>
+    <string name="wk_timer_discard">Discard timer</string>
+    <string name="wk_timer_restart_title">Restart timer?</string>
+    <string name="wk_timer_discard_title">Discard timer?</string>
+    <string name="wk_timer_clear_message">This clears the recorded time for %1$s.</string>
+    <string name="wk_restart">Restart</string>
+
+    <!-- Workouts screen -->
+    <string name="wk_filter_body_part">Body Part</string>
+    <string name="wk_cd_show_library">Show exercise library</string>
+    <string name="wk_cd_show_log">Show workout log</string>
+    <string name="wk_edit">Edit</string>
+
+    <!-- Exercise history sheet -->
+    <string name="wk_no_lift_history">No lift history yet</string>
+
+    <!-- RPE scales -->
+    <string name="wk_rpe_strength">Strength 1–10</string>
+    <string name="wk_rpe_cr10">CR10 0–10</string>
+    <string name="wk_rpe_borg">Borg 6–20</string>
+
+    <!-- Training splits -->
+    <string name="wk_split_push_pull_legs">Push / Pull / Legs</string>
+    <string name="wk_split_upper_lower">Upper / Lower</string>
+    <string name="wk_split_body_part">Body-part split</string>
+    <string name="wk_split_arnold">Arnold split</string>
+    <string name="wk_split_push_pull">Push / Pull</string>
+    <string name="wk_split_antagonist">Antagonist split</string>
+    <string name="wk_split_hybrid">Hybrid split</string>
+    <string name="wk_split_full_body">Full body</string>
+    <string name="wk_split_custom">Custom</string>
+
+    <!-- Split day groups -->
+    <string name="wk_group_push">Push</string>
+    <string name="wk_group_pull">Pull</string>
+    <string name="wk_group_legs">Legs</string>
+    <string name="wk_group_core">Core</string>
+    <string name="wk_group_upper">Upper</string>
+    <string name="wk_group_lower">Lower</string>
+    <string name="wk_group_chest">Chest</string>
+    <string name="wk_group_back">Back</string>
+    <string name="wk_group_shoulders">Shoulders</string>
+    <string name="wk_group_arms">Arms</string>
+    <string name="wk_group_chest_back">Chest + Back</string>
+    <string name="wk_group_shoulders_arms">Shoulders + Arms</string>
+    <string name="wk_group_accessory_core">Accessory/Core</string>
+    <string name="wk_group_biceps_triceps">Biceps + Triceps</string>
+    <string name="wk_group_quads_hams_glutes">Quads + Hamstrings/Glutes</string>
+    <string name="wk_group_shoulders_lats_traps">Shoulders + Lats/Traps</string>
+    <string name="wk_group_core_accessory">Core/Accessory</string>
+    <string name="wk_group_strength_compound">Strength/Compound</string>
+    <string name="wk_group_accessory_hypertrophy">Accessory/Hypertrophy</string>
+    <!-- Simple (beginner) logging -->
+    <string name="wk_feel_question">How did it feel?</string>
+    <string name="wk_feel_easy">Easy</string>
+    <string name="wk_feel_good">Good</string>
+    <string name="wk_feel_hard">Hard</string>
+    <string name="wk_feel_easy_detail">Could do 4+ more reps</string>
+    <string name="wk_feel_good_detail">2–3 more reps left</string>
+    <string name="wk_feel_hard_detail">0–1 more reps, at my limit</string>
+    <string name="wk_feel_clear">Clear</string>
+    <string name="wk_feel_placeholder">Feel</string>
+    <string name="wk_cd_set_feel">How set %1$d felt: %2$s</string>
+    <string name="wk_header_set">Set</string>
+    <string name="wk_header_weight">Weight (%1$s)</string>
+    <string name="wk_header_reps">Reps</string>
+    <string name="wk_header_effort">Effort</string>
+    <string name="wk_header_rpe">RPE</string>
+    <string name="wk_header_rest">Rest</string>
+    <string name="wk_sets_label">Sets</string>
+    <string name="wk_timer_label">Duration</string>
+    <string name="wk_guide_title">How to log an exercise</string>
+    <string name="wk_guide_set">A set is one round of the exercise. Rest, then do the next set.</string>
+    <string name="wk_guide_reps">Reps are how many times you did the movement in that set.</string>
+    <string name="wk_guide_weight">Weight is the load you used. Leave it empty for bodyweight. First time? Pick a weight you can lift 12–15 times with good form.</string>
+    <string name="wk_guide_effort">Effort: tap Easy, Good or Hard. If it was Easy two sessions in a row, add a little weight next time.</string>
+    <string name="wk_guide_rest">The hourglass starts your rest after a set. Duration (stopwatch) times the whole exercise, mainly for cardio.</string>
+    <string name="wk_guide_dismiss">Got it</string>
+    <string name="wk_empty_hint_simple">Tap + to add an exercise, or ask Coach for a beginner routine for today.</string>
+    <string name="settings_simple_logging">Simple view (beginners)</string>
+    <string name="settings_simple_logging_footer">Sets ask Easy, Good or Hard instead of an RPE number, and show a short guide. Turn off for the expert view, where you type RPE.</string>
+    <string name="wk_ask_coach_routine">Ask Coach for a routine</string>
+    <string name="wk_coach_beginner_prompt">I am new to the gym. Build me a simple routine for today based on my profile and recent training: start with a short dynamic warm-up, then 4–6 easy-to-learn exercises (machines or bodyweight are fine) with sets and reps, and finish with a cool-down. Explain each exercise in one line and propose them for the workout of today.</string>
+    <string name="wk_view_simple">Simple</string>
+    <string name="wk_view_expert">Expert</string>
+    <string name="wk_extras_warmup_title">Suggested warm-up</string>
+    <string name="wk_extras_warmup_body">5–10 minutes before you start: raise your pulse, loosen up and wake up the muscles you will train today. Then do 1–2 lighter sets of your first exercise.</string>
+    <string name="wk_extras_warmup_add">Add warm-up</string>
+    <string name="wk_extras_cooldown_title">Cool down after a hard session</string>
+    <string name="wk_extras_cooldown_body">Tough one! A few easy minutes help you calm down and feel better: keep moving gently, hold a few easy stretches and breathe slowly. Drink water and get some protein.</string>
+    <string name="wk_extras_cooldown_add">Add cool-down</string>
+    <string name="wk_extras_dismiss">Hide</string>
+    <string name="wk_guided_start">Train step by step</string>
+    <string name="wk_guided_progress">Exercise %1$d of %2$d</string>
+    <string name="wk_guided_set">Set %1$d of %2$d</string>
+    <string name="wk_guided_howto">How to do it</string>
+    <string name="wk_guided_hide_howto">Hide how-to</string>
+    <string name="wk_guided_rest">Rest</string>
+    <string name="wk_guided_skip_rest">Skip rest</string>
+    <string name="wk_guided_cardio">Do it at a pace where you can still talk. Tap Next when you are done.</string>
+    <string name="wk_guided_next">Next</string>
+    <string name="wk_guided_finish">Finish for today</string>
+    <string name="wk_guided_weight_hint">Type the reps you did, and the weight (empty if bodyweight). Then tell us how it felt.</string>
+    <string name="wk_starter_heading">Or start with a ready-made routine:</string>
+    <string name="wk_starter_gym_title">Whole body on machines</string>
+    <string name="wk_starter_gym_detail">6 gym machines · 2 sets of 12–15 · about 35 min</string>
+    <string name="wk_starter_home_title">At home, no equipment</string>
+    <string name="wk_starter_home_detail">5 exercises · 2 sets of 10–12 · about 25 min</string>
+    <string name="wk_starter_gentle_title">Gentle start or 60+</string>
+    <string name="wk_starter_gentle_detail">Balance and strength, standing or with a chair · 2 sets · about 20 min</string>
+    <string name="wk_first_weight_hint">First time: pick a weight you can lift 12–15 times with good form.</string>
+    <string name="wk_header_done">Done</string>
+    <string name="wk_cd_set_done">Set %1$d done, start rest</string>
+    <string name="wk_glossary_title">What does it mean?</string>
+    <string name="wk_glossary_set">Set: a block of repetitions in a row, then a rest. \"3 sets of 10\" = 10 reps, rest, three times.</string>
+    <string name="wk_glossary_rep">Repetition (rep): doing the movement once, all the way.</string>
+    <string name="wk_glossary_rest">Rest: the pause between sets, usually 1–2 minutes. Tap ✓ when you finish a set and the timer starts.</string>
+    <string name="wk_glossary_effort">Effort: Easy = 4 or more reps left; Good = 2–3 left; Hard = 0–1 more.</string>
+    <string name="wk_glossary_weight">Weight: the load you moved. Leave it empty for bodyweight exercises.</string>
+    <string name="wk_progression_title">Progression</string>
+    <string name="wk_progression_hint">Move on when the current step feels easy for 3 sets of 12–15 (or 30 s holds).</string>
+    <string name="wk_progression_easier">← Easier: %1$s</string>
+    <string name="wk_progression_harder">Next step → %1$s</string>
+    <string name="wk_done">Done!</string>
+    <string name="wk_done_caps">WORKOUT SAVED</string>
+    <string name="wk_done_update">Update workout</string>
+    <string name="wk_cd_done">Workout done. Tap to save again</string>
+    <string name="wk_cd_day_done">Workout done</string>
+    <string name="wk_done_at">Workout done · %1$s</string>
+    <string name="wk_done_changed">You changed sets after finishing. Tap Update to save them.</string>
+    <string name="wk_done_hint">Tap when you finish to save it and count its calories.</string>
+</resources>

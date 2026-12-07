@@ -1,0 +1,785 @@
+package com.apoorvdarshan.calorietracker.services.ai
+
+import com.apoorvdarshan.calorietracker.data.ExerciseItem
+import com.apoorvdarshan.calorietracker.data.KeyStore
+import com.apoorvdarshan.calorietracker.data.PreferencesStore
+import com.apoorvdarshan.calorietracker.models.AIProvider
+import com.apoorvdarshan.calorietracker.models.BodyFatEntry
+import com.apoorvdarshan.calorietracker.models.BodyMeasurement
+import com.apoorvdarshan.calorietracker.models.EnergyUnit
+import com.apoorvdarshan.calorietracker.models.ChatMessage
+import com.apoorvdarshan.calorietracker.models.CoachGoalCollector
+import com.apoorvdarshan.calorietracker.models.CoachLogCollector
+import com.apoorvdarshan.calorietracker.models.CoachProposalCollector
+import com.apoorvdarshan.calorietracker.models.FoodEntry
+import com.apoorvdarshan.calorietracker.models.FastingSession
+import com.apoorvdarshan.calorietracker.models.UserProfile
+import com.apoorvdarshan.calorietracker.models.WorkoutDayPlan
+import com.apoorvdarshan.calorietracker.models.WorkoutPreferences
+import com.apoorvdarshan.calorietracker.models.WorkoutSession
+import com.apoorvdarshan.calorietracker.models.WorkoutWeightUnit
+import com.apoorvdarshan.calorietracker.models.WeightEntry
+import com.apoorvdarshan.calorietracker.services.hosted.AiAccessMode
+import com.apoorvdarshan.calorietracker.services.hosted.HostedAiAccess
+import com.apoorvdarshan.calorietracker.services.hosted.HostedAiConstants
+import com.apoorvdarshan.calorietracker.services.ondevice.LocalGemmaRuntime
+import kotlinx.coroutines.flow.first
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Base64
+
+/**
+ * Multi-turn coach chat with **tool calling** — Coach can fetch any slice of
+ * the user's data on demand instead of the previous fixed last-N-entries dump
+ * in the system prompt. Tool definitions per provider are built inline below
+ * (Gemini functionDeclarations / Anthropic input_schema / OpenAI function);
+ * the executor side lives in [CoachTools].
+ *
+ * Per-format multi-turn loops are capped at MAX_TOOL_ROUNDS to bound any
+ * runaway recursion from a misbehaving model.
+ */
+class ChatService(
+    private val prefs: PreferencesStore,
+    private val keyStore: KeyStore,
+    private val okHttp: OkHttpClient = FoodAnalysisService.defaultClient,
+    private val localGemma: LocalGemmaRuntime? = null,
+    private val hosted: HostedAiAccess? = null
+) {
+
+    suspend fun sendMessage(
+        history: List<ChatMessage>,
+        newUserMessage: String,
+        profile: UserProfile,
+        weights: List<WeightEntry>,
+        bodyFats: List<BodyFatEntry>,
+        measurements: List<BodyMeasurement> = emptyList(),
+        foods: List<FoodEntry>,
+        fastingSessions: List<FastingSession> = emptyList(),
+        heightMetric: Boolean,
+        weightMetric: Boolean,
+        imageBytes: ByteArray? = null,
+        workoutSessions: List<WorkoutSession> = emptyList(),
+        workoutPlans: List<WorkoutDayPlan> = emptyList(),
+        workoutPreferences: WorkoutPreferences = WorkoutPreferences(),
+        workoutPlanWeightUnit: WorkoutWeightUnit = WorkoutWeightUnit.LBS,
+        exerciseLibrary: List<ExerciseItem> = emptyList(),
+        proposals: CoachProposalCollector? = null,
+        /** Coach chat's log cards; enables `propose_log_entries` (or the fallback block for tool-less models). */
+        logProposals: CoachLogCollector? = null,
+        /** Coach chat's goal plan card; enables `propose_goal_plan`. */
+        goalProposals: CoachGoalCollector? = null,
+        /** Extra prompt sections the caller builds (sleep, recovery), already in English. */
+        extraContext: List<String> = emptyList(),
+        /** The app language's English name ("Spanish"), so replies match the app. */
+        appLanguage: String? = null,
+        /** The card's Log button as the user sees it ("Registrar"), so the reply can point at it. */
+        logButtonLabel: String? = null,
+        pantryItems: List<com.apoorvdarshan.calorietracker.models.PantryItem> = emptyList(),
+        groceryPurchases: List<com.apoorvdarshan.calorietracker.models.GroceryPurchase> = emptyList(),
+        shoppingList: List<com.apoorvdarshan.calorietracker.models.ShoppingItem> = emptyList(),
+        pantryWriter: ((List<com.apoorvdarshan.calorietracker.models.PantryChange>) -> Unit)? = null,
+        purchaseWriter: ((com.apoorvdarshan.calorietracker.models.GroceryPurchase) -> Unit)? = null,
+        cycle: com.apoorvdarshan.calorietracker.data.CycleRepository.Snapshot? = null
+    ): String {
+        val energyUnit = prefs.energyUnit.first()
+        val userContext = prefs.userContext.first()
+        val goalPlan = prefs.coachGoalPlan.first()
+        fun systemPromptFor(proposalCards: Boolean, logMode: LogMode): String {
+            val baseSystemPrompt = buildSystemPrompt(
+                profile = profile,
+                weights = weights,
+                bodyFats = bodyFats,
+                measurements = measurements,
+                foods = foods,
+                fastingSessions = fastingSessions,
+                heightMetric = heightMetric,
+                weightMetric = weightMetric,
+                workoutSessions = workoutSessions,
+                workoutPlans = workoutPlans,
+                canProposeWorkoutChanges = proposalCards,
+                energyUnit = energyUnit,
+                logMode = logMode,
+                appLanguage = appLanguage,
+                logButtonLabel = logButtonLabel
+            )
+            // The goal card needs a tool call, so a tool-less model only reads the saved plan.
+            val goalLines = CoachGoalTool.promptLines(goalPlan, canPropose = proposalCards && goalProposals != null) +
+                (if (extraContext.isEmpty()) emptyList() else listOf("") + extraContext)
+            val withGoal = if (goalLines.isEmpty()) baseSystemPrompt
+            else "$baseSystemPrompt\n\n${goalLines.joinToString("\n").trimEnd()}"
+            return if (userContext.isNotBlank())
+                "$withGoal\n\n## User-provided context\n$userContext"
+            else withGoal
+        }
+        val systemPrompt = systemPromptFor(
+            proposalCards = proposals != null,
+            logMode = if (logProposals != null) LogMode.TOOL else LogMode.NONE
+        )
+        // The on-device model answers without tools, so it is never told about proposal cards it
+        // cannot make (the reply would point the user at a card that never appears). Logging still
+        // works there: it is taught a <fudai-log> block the app turns into the same card.
+        val toolFreeSystemPrompt = {
+            if (proposals == null && logProposals == null && goalProposals == null) systemPrompt
+            else systemPromptFor(
+                proposalCards = false,
+                logMode = if (logProposals != null) LogMode.BLOCK else LogMode.NONE
+            )
+        }
+        val tools = CoachTools(
+            weights = weights,
+            bodyFats = bodyFats,
+            foods = foods,
+            fastingSessions = fastingSessions,
+            workoutSessions = workoutSessions,
+            workoutPlans = workoutPlans,
+            workoutPreferences = workoutPreferences,
+            workoutPlanWeightUnit = workoutPlanWeightUnit,
+            exerciseLibrary = exerciseLibrary,
+            proposals = proposals,
+            logProposals = logProposals,
+            goalProposals = goalProposals,
+            pantryItems = pantryItems,
+            groceryPurchases = groceryPurchases,
+            shoppingList = shoppingList,
+            pantryWriter = pantryWriter,
+            purchaseWriter = purchaseWriter,
+            cycle = cycle
+        )
+
+        if (hosted != null && prefs.aiAccessMode.first() == AiAccessMode.HOSTED) {
+            // Hosted Coach: same Gemini tool loop, sent through the Worker's /gemini
+            // allow-list. Every round is one metered action; no BYOK fallback.
+            hosted.requireEntitlement()
+            proposals?.reset()
+            logProposals?.reset()
+            goalProposals?.reset()
+            val hostedReply = runGeminiToolLoop(
+                systemPrompt, history, newUserMessage, tools, imageBytes,
+                maxToolResultChars = HostedAiConstants.MAX_TOOL_RESULT_CHARS
+            ) { body ->
+                hosted.client.gemini(body.toString())
+            }
+            return finishReply(hostedReply, tools, logProposals)
+        }
+
+        val useSeparateTextProvider = imageBytes == null && prefs.separateTextProviderEnabled.first()
+        val provider = if (useSeparateTextProvider) {
+            prefs.selectedTextAIProvider.first()
+        } else {
+            prefs.selectedAIProvider.first()
+        }
+        val model = if (useSeparateTextProvider) {
+            provider.supportedTextModelOrDefault(prefs.selectedTextAIModel.first())
+        } else {
+            provider.supportedModelOrDefault(prefs.selectedAIModel.first())
+        }
+        val baseUrl = prefs.customBaseUrl(provider).first()?.takeIf { it.isNotEmpty() } ?: provider.baseUrl
+        val apiKey = keyStore.apiKey(provider)
+        val maxTokens = prefs.maxResponseTokens.first()
+        val requestTimeoutSeconds = prefs.aiRequestTimeoutSeconds.first()
+
+        val reply = try {
+            proposals?.reset()
+            logProposals?.reset()
+            goalProposals?.reset()
+            runProvider(
+                provider, model, baseUrl, apiKey, systemPrompt, history, newUserMessage,
+                tools, imageBytes, maxTokens, requestTimeoutSeconds, toolFreeSystemPrompt
+            )
+        } catch (primaryError: Throwable) {
+            if (primaryError is kotlinx.coroutines.CancellationException) throw primaryError
+            val fallback = currentFallbackConfig(
+                hasImage = imageBytes != null,
+                primary = provider,
+                primaryModel = model,
+                primaryBaseUrl = baseUrl
+            ) ?: throw primaryError
+            // The fallback answers from scratch, so cards from the failed attempt are dropped.
+            proposals?.reset()
+            logProposals?.reset()
+            goalProposals?.reset()
+            runProvider(
+                fallback.provider, fallback.model, fallback.baseUrl, fallback.apiKey,
+                systemPrompt, history, newUserMessage, tools, imageBytes, maxTokens,
+                requestTimeoutSeconds, toolFreeSystemPrompt
+            )
+        }
+        return finishReply(reply, tools, logProposals)
+    }
+
+    /** How Coach can log in this request: a tool call, a reply block (tool-less models), or not at all. */
+    private enum class LogMode { NONE, TOOL, BLOCK }
+
+    /**
+     * Turns a `<fudai-log>` block (tool-less models, or a model that wrote the block instead of
+     * calling the tool) into the same log card, and strips it from the visible reply.
+     */
+    private fun finishReply(reply: String, tools: CoachTools, logProposals: CoachLogCollector?): String {
+        if (logProposals == null) return reply
+        val (cleaned, args) = CoachLogTool.extractFallbackBlock(reply)
+        if (args != null && logProposals.proposals.isEmpty()) tools.execute(CoachLogTool.TOOL_NAME, args)
+        return cleaned
+    }
+
+    private suspend fun runProvider(
+        provider: AIProvider,
+        model: String,
+        baseUrl: String,
+        apiKey: String?,
+        systemPrompt: String,
+        history: List<ChatMessage>,
+        newUserMessage: String,
+        tools: CoachTools,
+        imageBytes: ByteArray?,
+        maxTokens: Int,
+        requestTimeoutSeconds: Int,
+        toolFreeSystemPrompt: () -> String
+    ): String {
+        if (provider == AIProvider.LOCAL_GEMMA) {
+            val conversation = buildString {
+                history.takeLast(12).forEach { message ->
+                    append(if (message.role == ChatMessage.Role.USER) "User: " else "Assistant: ")
+                    appendLine(message.contextContent)
+                }
+                append("User: ")
+                append(newUserMessage)
+            }
+            return localGemma?.generate(
+                prompt = conversation,
+                images = imageBytes?.let(::listOf).orEmpty(),
+                maxOutputTokens = maxTokens,
+                systemInstruction = toolFreeSystemPrompt()
+            ) ?: throw AiError.Api("The on-device Gemma runtime is unavailable.")
+        }
+        if (provider.requiresApiKey && apiKey.isNullOrEmpty()) throw AiError.NoApiKey
+        if (baseUrl.isEmpty()) throw AiError.InvalidUrl(baseUrl)
+        val requestClient = FoodAnalysisService.clientForProvider(okHttp, provider, requestTimeoutSeconds)
+        return when (provider.apiFormat) {
+            AIProvider.ApiFormat.GEMINI -> {
+                val url = "$baseUrl/models/$model:generateContent"
+                val key = apiKey!!
+                runGeminiToolLoop(systemPrompt, history, newUserMessage, tools, imageBytes) { body ->
+                    RetryPolicy.execute {
+                        requestClient.newCall(
+                            Request.Builder()
+                                .url(url)
+                                .addHeader("Content-Type", "application/json")
+                                .addHeader("X-goog-api-key", key)
+                                .post(body.toString().toRequestBody(JSON_MEDIA))
+                                .build()
+                        )
+                    }
+                }
+            }
+            AIProvider.ApiFormat.ANTHROPIC -> runAnthropicToolLoop(requestClient, baseUrl, model, apiKey!!, systemPrompt, history, newUserMessage, tools, imageBytes, maxTokens)
+            AIProvider.ApiFormat.OPENAI_COMPATIBLE -> runOpenAIToolLoop(requestClient, baseUrl, model, apiKey, systemPrompt, history, newUserMessage, provider, tools, imageBytes, maxTokens)
+            AIProvider.ApiFormat.LOCAL -> error("Local inference must be dispatched before network setup.")
+        }
+    }
+
+    private suspend fun currentFallbackConfig(
+        hasImage: Boolean,
+        primary: AIProvider,
+        primaryModel: String,
+        primaryBaseUrl: String
+    ): ChatFallbackConfig? {
+        prefs.migrateFallbackBaseUrls()
+        val enabled = if (hasImage) prefs.fallbackEnabled.first() else prefs.textFallbackEnabled.first()
+        if (!enabled) return null
+        val provider = if (hasImage) {
+            prefs.selectedFallbackProvider.first()
+        } else {
+            prefs.selectedTextFallbackProvider.first()
+        }
+        val model = if (hasImage) {
+            provider.supportedModelOrDefault(prefs.selectedFallbackModel.first())
+        } else {
+            provider.supportedTextModelOrDefault(prefs.selectedTextFallbackModel.first())
+        }
+        val baseUrl = prefs.fallbackCustomBaseUrl(provider).first()?.takeIf { it.isNotEmpty() } ?: provider.baseUrl
+        if (provider == primary && model == primaryModel && baseUrl == primaryBaseUrl) return null
+        val apiKey = keyStore.apiKey(provider)
+        if (provider.requiresApiKey && apiKey.isNullOrEmpty()) return null
+        if (provider != AIProvider.LOCAL_GEMMA && baseUrl.isEmpty()) return null
+        return ChatFallbackConfig(provider, model, baseUrl, apiKey)
+    }
+
+    private data class ChatFallbackConfig(
+        val provider: AIProvider,
+        val model: String,
+        val baseUrl: String,
+        val apiKey: String?
+    )
+
+    // MARK: - Slim system prompt
+
+    private fun buildSystemPrompt(
+        profile: UserProfile,
+        weights: List<WeightEntry>,
+        bodyFats: List<BodyFatEntry>,
+        measurements: List<BodyMeasurement> = emptyList(),
+        foods: List<FoodEntry>,
+        fastingSessions: List<FastingSession> = emptyList(),
+        heightMetric: Boolean,
+        weightMetric: Boolean,
+        workoutSessions: List<WorkoutSession> = emptyList(),
+        workoutPlans: List<WorkoutDayPlan> = emptyList(),
+        canProposeWorkoutChanges: Boolean = false,
+        energyUnit: EnergyUnit = EnergyUnit.Default,
+        logMode: LogMode = LogMode.NONE,
+        appLanguage: String? = null,
+        logButtonLabel: String? = null
+    ): String {
+        val zone = ZoneId.systemDefault()
+        val currentDate = LocalDate.now(zone).format(DateTimeFormatter.ISO_LOCAL_DATE)
+        val currentTimeZone = zone.id
+
+        val lines = mutableListOf<String>()
+        lines.add("You are Coach, an AI nutrition, weight-change, and strength-training assistant inside a calorie tracking app. ${languageInstruction(appLanguage)} Never use em dashes (—) in replies; use commas, colons or periods instead. Be specific and factual, and ground your recommendations in the user's own data. Avoid medical advice; when relevant, suggest consulting a doctor. Be concise — 2–5 sentences per response unless the user asks for detail.")
+        lines.add("")
+        lines.add("## Current date")
+        lines.add("- Today: $currentDate ($currentTimeZone)")
+        lines.add("- Treat \"today\" as $currentDate when choosing tool date ranges.")
+        lines.add("")
+        lines.add("## How to use the data tools")
+        lines.add("You have access to functions that fetch the user's history on demand. The user profile + formulas + forecast below cover what's needed for most questions. Call a tool ONLY when the user asks about specific past dates, longer time ranges, individual meals, or trends that need raw data. Examples:")
+        lines.add("- \"How was my weight in March?\" → call get_weight_history(from, to)")
+        lines.add("- \"What did I eat last Tuesday?\" → call get_food_entries(from, to)")
+        lines.add("- \"How consistent has my fasting been?\" → call get_fasting_history(from, to)")
+        lines.add("- \"What's my data range?\" → call get_data_summary")
+        lines.add("- \"How is my training progressing?\" → call get_training_summary(from, to), then get_workout_history only if individual sets are needed")
+        lines.add("- \"What did I bench last?\" / one-lift trends → call get_exercise_lift_history(exercise)")
+        lines.add("- \"What workout do I have planned?\" → call get_workout_plans")
+        lines.add("- A photo of a gym machine, or \"is this exercise in my library?\" → identify the exercise, then call search_exercise_library(query)")
+        lines.add("- \"What can I cook?\", \"what should I buy?\", or grocery spending → call get_pantry, then suggest meals from what they have that fit today's remaining calories and macros, or a shopping list")
+        lines.add("- Meal ideas from the pantry: read the quantities, say how many portions each idea gives with what is left (e.g. 500 g chicken = about 3 portions of 150 g), and prefer food that expires soon. If something needed is short, say so and offer two ways: make it anyway with what there is, or a reworked version / another meal that fits what is left.")
+        lines.add("- Before logging a meal, if it is not clear, ask whether it was cooked at home or bought ready-made/eaten out. When a home-cooked meal is logged the app itself asks the user to take the ingredients off the pantry, so do NOT call update_pantry for eaten meals; for food bought ready-made or eaten out the pantry is never touched.")
+        lines.add("- The user talks about food at home (a shopping haul, what is in the fridge or freezer, what they finished, moved or threw away), even as a long story → call update_pantry once per message with every change, then summarize by place")
+        lines.add("- Use get_workout_preferences when injuries, available equipment, split, schedule, RPE scale, or strength baselines affect the answer.")
+        if (canProposeWorkoutChanges) {
+            lines.add("- \"Add this to my workout\" → search_exercise_library, then propose_add_exercise_to_day. A gym machine that is not in the library → propose_custom_exercise. These only show the user a card to confirm; nothing is saved until they tap Add, so never say a change was made.")
+        }
+        lines.add("Do NOT call tools for questions you can answer from the profile/forecast below.")
+        lines.add("")
+        lines.add("## Coach like an attentive personal trainer, not a generic one")
+        lines.add("- Personalize: use the user's history, level, age, body weight, injuries and goals; never hand out a one-size-fits-all routine.")
+        lines.add("- Training style: even if no split is configured, infer it from recent sessions (full body, upper/lower, push/pull/legs, calisthenics, cardio-only, strength vs hypertrophy rep ranges). Name it, and point out incoherent patterns (same muscle hard twice within 48 h, much more pushing than pulling, legs skipped for two weeks, too many sets for a beginner) with a concrete fix for the next sessions.")
+        lines.add("- Before a session the user plans or asks about: suggest a short dynamic warm-up for the muscles of the day (get_session_extras kind=warmup; gentle=true for beginners, seniors, sedentary or higher body weight).")
+        lines.add("- After a hard session (many sets rated hard, unusual volume, heavy legs): suggest a cool-down (get_session_extras kind=cooldown, heavy_legs when relevant), hydration and protein, and an easy day next. Present cool-downs as comfort, not as proven injury or cramp prevention.")
+        lines.add("- Beginners, sedentary people and older adults: start gently (2–3 days a week, 1–2 sets of 10–15, machines or bodyweight, effort 'good' not 'at the limit'), add joint stability and balance work (kind=balance), progress one thing at a time, and keep sessions short so they stay consistent instead of burning out.")
+        lines.add("- Offer deep core, posture, mobility, hypopressive and calisthenics work when it fits the user's goals or what they already do (kind=deep_core, posture, mobility, hypopressive, calisthenics). Hypopressives are not a treatment; refer pelvic floor problems, pregnancy or postpartum to a physiotherapist.")
+        lines.add("- If the user has been away for over a week, welcome them back without guilt and offer a shorter, easier session.")
+        lines.add("- Women who track their cycle (get_cycle): adapt to today's symptoms (cramps, fatigue, heavy flow) with lower intensity, low-impact cardio or mobility; keep training normally when they feel fine. Phase is context only.")
+        lines.add("")
+        when (logMode) {
+            LogMode.TOOL -> {
+                val button = logButtonLabel?.let { "\"$it\"" } ?: "Log"
+                lines.add("## Logging to the diary")
+                lines.add("You CAN log for the user. When they ask you to log, record, add or save what they ate or drank, their water, weight, body fat or a workout (\"regístralo\", \"anótalo\", \"registrarlos porfa\", \"log this\"), call ${CoachLogTool.TOOL_NAME} ONCE with every item: one food item per dish or drink with its quantity, meal (breakfast/lunch/dinner/snack) when they said it, and your calorie and macro estimate; plain water as a water item (glasses, liters); weight, body_fat, workout or cardio items as described; steps they walked that the phone or watch missed as a steps item, and sleep (bed and wake time, or hours) as a sleep item; a muscle they say is still sore as a soreness item (it stays locked longer). Never reply that you cannot log or update steps, sleep or soreness, or that they must log it themselves.")
+                lines.add("The app re-estimates foods with its food analyzer and shows a confirmation card with $button, Edit and Cancel under your reply; nothing is saved until the user taps $button. In your reply, summarize what you put on the card in one or two sentences and ask them to review it. Never say it was already logged.")
+                lines.add("When the user only describes a meal without asking to log it, answer normally and you may offer to log it.")
+                lines.add("")
+            }
+            LogMode.BLOCK -> {
+                lines.addAll(CoachLogTool.fallbackInstructions())
+                lines.add("")
+            }
+            LogMode.NONE -> Unit
+        }
+        lines.addAll(
+            CoachContext.summaryLines(
+                profile = profile,
+                weights = weights,
+                bodyFats = bodyFats,
+                measurements = measurements,
+                foods = foods,
+                fastingSessions = fastingSessions,
+                heightMetric = heightMetric,
+                weightMetric = weightMetric,
+                workoutSessions = workoutSessions,
+                workoutPlans = workoutPlans,
+                energyUnit = energyUnit
+            )
+        )
+        lines.add("")
+        lines.add("When the user asks how to lose or gain, give a concrete calorie target and at least one actionable food or activity change. When they ask expected weight, reference the forecast numbers above.")
+        return lines.joinToString("\n")
+    }
+
+    private fun languageInstruction(appLanguage: String?): String =
+        if (appLanguage.isNullOrBlank() || appLanguage.equals("English", ignoreCase = true)) {
+            "Answer in plain English unless the user writes in another language, then answer in theirs."
+        } else {
+            "Answer in $appLanguage (the app's language) unless the user writes in another language, then answer in theirs."
+        }
+
+    // MARK: - OpenAI-compatible tool loop (10 of 13 providers)
+
+    private suspend fun runOpenAIToolLoop(
+        requestClient: OkHttpClient,
+        baseUrl: String,
+        model: String,
+        apiKey: String?,
+        systemPrompt: String,
+        history: List<ChatMessage>,
+        newUserMessage: String,
+        provider: AIProvider,
+        tools: CoachTools,
+        imageBytes: ByteArray?,
+        maxTokens: Int
+    ): String {
+        val reasoningEffort = prefs.openRouterReasoningEffort.first()
+        val url = "$baseUrl/chat/completions"
+        // OpenAI tool schema: {type:function, function:{name, description, parameters}}
+        val toolsArr = JSONArray()
+        for (name in tools.availableToolNames) {
+            toolsArr.put(JSONObject().apply {
+                put("type", "function")
+                put("function", JSONObject().apply {
+                    put("name", name)
+                    put("description", CoachTools.TOOL_DESCRIPTIONS[name] ?: "")
+                    put("parameters", JSONObject(CoachTools.parameterSchemaFor(name)))
+                })
+            })
+        }
+        // Mutable message list: system + history + new user message; grows with
+        // assistant tool-call turns + role:tool result rows on each loop pass.
+        val messages = JSONArray()
+        messages.put(JSONObject().put("role", "system").put("content", systemPrompt))
+        for (msg in history) {
+            val role = if (msg.role == ChatMessage.Role.USER) "user" else "assistant"
+            messages.put(JSONObject().put("role", role).put("content", msg.contextContent))
+        }
+        messages.put(JSONObject().put("role", "user").put("content", openAIUserContent(newUserMessage, imageBytes)))
+
+        repeat(MAX_TOOL_ROUNDS) {
+            suspend fun request(compactRetry: Boolean): Pair<JSONObject, JSONObject> {
+                val body = JSONObject().apply {
+                    put("model", model)
+                    put("messages", messages)
+                    put("tools", toolsArr)
+                    put("tool_choice", "auto")
+                    put(OpenAICompatibleClient.tokenLimitParameter(provider, model), maxTokens)
+                    OpenAICompatibleClient.applyProviderOptions(this, provider)
+                    OpenAICompatibleClient.toolReasoningEffort(provider, model)?.let {
+                        put("reasoning_effort", it)
+                    }
+                    if (provider == AIProvider.OPENROUTER) {
+                        reasoningEffort.requestOptions(compactRetry, exclude = false)?.let {
+                            put("reasoning", JSONObject(it))
+                        }
+                    }
+                }
+                val builder = Request.Builder()
+                    .url(url)
+                    .addHeader("Content-Type", "application/json")
+                    .post(body.toString().toRequestBody(JSON_MEDIA))
+                if (!apiKey.isNullOrEmpty()) builder.addHeader("Authorization", "Bearer $apiKey")
+                if (provider == AIProvider.OPENROUTER) {
+                    builder.addHeader("HTTP-Referer", "https://github.com/jotavnz/entrenador-ia")
+                    builder.addHeader("X-Title", "trAIng")
+                }
+                val raw = RetryPolicy.execute { requestClient.newCall(builder.build()) }
+                val json = runCatching { JSONObject(raw) }.getOrNull() ?: throw AiError.InvalidResponse
+                val error = json.optJSONObject("error")?.optString("message")?.takeIf { it.isNotBlank() }
+                val choice = json.optJSONArray("choices")?.optJSONObject(0)
+                    ?: throw if (error != null) AiError.Api(error) else AiError.InvalidResponse
+                if (choice.optString("finish_reason") == "error") {
+                    throw AiError.Api(error ?: "The AI provider returned an error.")
+                }
+                val message = choice.optJSONObject("message") ?: throw AiError.InvalidResponse
+                return choice to message
+            }
+
+            var (choice, message) = request(compactRetry = false)
+            val hasToolCalls = (message.optJSONArray("tool_calls")?.length() ?: 0) > 0
+            val hasContent = message.optString("content").isNotBlank()
+            val hasReasoning = message.optString("reasoning").isNotBlank() ||
+                message.optString("reasoning_content").isNotBlank() ||
+                (message.optJSONArray("reasoning_details")?.length() ?: 0) > 0
+            if (choice.optString("finish_reason") == "length" || (!hasToolCalls && !hasContent && hasReasoning)) {
+                val retry = request(compactRetry = true)
+                choice = retry.first
+                message = retry.second
+                if (choice.optString("finish_reason") == "length") {
+                    throw AiError.Api("The AI response was truncated twice. Try a shorter question or another model.")
+                }
+            }
+
+            // Tool calls take precedence; loop until the model returns plain content.
+            val toolCalls = message.optJSONArray("tool_calls")
+            if (toolCalls != null && toolCalls.length() > 0) {
+                messages.put(message)
+                for (i in 0 until toolCalls.length()) {
+                    val call = toolCalls.optJSONObject(i) ?: continue
+                    val function = call.optJSONObject("function") ?: continue
+                    val name = function.optString("name").takeIf { it.isNotEmpty() } ?: continue
+                    val id = call.optString("id").takeIf { it.isNotEmpty() } ?: continue
+                    val argsString = function.optString("arguments", "{}")
+                    val args = runCatching { JSONObject(argsString) }.getOrNull() ?: JSONObject()
+                    val result = tools.execute(name, args)
+                    messages.put(JSONObject().apply {
+                        put("role", "tool")
+                        put("tool_call_id", id)
+                        put("content", result)
+                    })
+                }
+                return@repeat
+            }
+            val content = message.optString("content")
+            if (content.isNotEmpty()) return content.trim()
+            throw AiError.InvalidResponse
+        }
+        throw AiError.Api("Coach exceeded the tool-call round limit. Try rephrasing your question.")
+    }
+
+    // MARK: - Anthropic tool loop
+
+    private suspend fun runAnthropicToolLoop(
+        requestClient: OkHttpClient,
+        baseUrl: String,
+        model: String,
+        apiKey: String,
+        systemPrompt: String,
+        history: List<ChatMessage>,
+        newUserMessage: String,
+        tools: CoachTools,
+        imageBytes: ByteArray?,
+        maxTokens: Int
+    ): String {
+        val url = "$baseUrl/messages"
+        // Anthropic tool schema: {name, description, input_schema}
+        val toolsArr = JSONArray()
+        for (name in tools.availableToolNames) {
+            toolsArr.put(JSONObject().apply {
+                put("name", name)
+                put("description", CoachTools.TOOL_DESCRIPTIONS[name] ?: "")
+                put("input_schema", JSONObject(CoachTools.parameterSchemaFor(name)))
+            })
+        }
+        // History as plain text role:content; tool_use / tool_result blocks
+        // get appended into messages as the loop runs.
+        val messages = JSONArray()
+        for (msg in history) {
+            val role = if (msg.role == ChatMessage.Role.USER) "user" else "assistant"
+            messages.put(JSONObject().put("role", role).put("content", msg.contextContent))
+        }
+        messages.put(JSONObject().put("role", "user").put("content", anthropicUserContent(newUserMessage, imageBytes)))
+
+        repeat(MAX_TOOL_ROUNDS) {
+            val body = JSONObject().apply {
+                put("model", model)
+                put("max_tokens", maxTokens)
+                put("system", systemPrompt)
+                put("tools", toolsArr)
+                put("messages", messages)
+            }
+            val raw = RetryPolicy.execute {
+                requestClient.newCall(
+                    Request.Builder()
+                        .url(url)
+                        .addHeader("Content-Type", "application/json")
+                        .addHeader("x-api-key", apiKey)
+                        .addHeader("anthropic-version", "2023-06-01")
+                        .post(body.toString().toRequestBody(JSON_MEDIA))
+                        .build()
+                )
+            }
+            val json = runCatching { JSONObject(raw) }.getOrNull() ?: throw AiError.InvalidResponse
+            val contentArr = json.optJSONArray("content") ?: throw AiError.InvalidResponse
+
+            // Collect any tool_use blocks; if present, run them and loop with
+            // a new user-role message containing tool_result blocks.
+            val toolUses = mutableListOf<JSONObject>()
+            for (i in 0 until contentArr.length()) {
+                val block = contentArr.optJSONObject(i) ?: continue
+                if (block.optString("type") == "tool_use") toolUses.add(block)
+            }
+            if (toolUses.isNotEmpty()) {
+                messages.put(JSONObject().put("role", "assistant").put("content", contentArr))
+                val toolResults = JSONArray()
+                for (use in toolUses) {
+                    val id = use.optString("id").takeIf { it.isNotEmpty() } ?: continue
+                    val name = use.optString("name").takeIf { it.isNotEmpty() } ?: continue
+                    val input = use.optJSONObject("input") ?: JSONObject()
+                    val result = tools.execute(name, input)
+                    toolResults.put(JSONObject().apply {
+                        put("type", "tool_result")
+                        put("tool_use_id", id)
+                        put("content", result)
+                    })
+                }
+                messages.put(JSONObject().put("role", "user").put("content", toolResults))
+                return@repeat
+            }
+            // No tool calls — first text block is the answer.
+            for (i in 0 until contentArr.length()) {
+                val block = contentArr.optJSONObject(i) ?: continue
+                if (block.optString("type") == "text") {
+                    val text = block.optString("text").trim()
+                    if (text.isNotEmpty()) return text
+                }
+            }
+            throw AiError.InvalidResponse
+        }
+        throw AiError.Api("Coach exceeded the tool-call round limit. Try rephrasing your question.")
+    }
+
+    // MARK: - Gemini tool loop
+
+    /**
+     * [send] posts one `generateContent` body (BYOK Gemini or the hosted proxy) and returns its raw JSON.
+     * [maxToolResultChars] trims oversized tool results (the hosted proxy rejects them).
+     */
+    private suspend fun runGeminiToolLoop(
+        systemPrompt: String,
+        history: List<ChatMessage>,
+        newUserMessage: String,
+        tools: CoachTools,
+        imageBytes: ByteArray?,
+        maxToolResultChars: Int? = null,
+        send: suspend (JSONObject) -> String
+    ): String {
+        // Gemini tool schema: tools=[{functionDeclarations:[{name,description,parameters}]}]
+        val declarations = JSONArray()
+        for (name in tools.availableToolNames) {
+            declarations.put(JSONObject().apply {
+                put("name", name)
+                put("description", CoachTools.TOOL_DESCRIPTIONS[name] ?: "")
+                put("parameters", JSONObject(CoachTools.parameterSchemaFor(name)))
+            })
+        }
+        val toolsObj = JSONObject().put("functionDeclarations", declarations)
+
+        // Build the contents list (history + new user). Each turn's parts may
+        // be either text or function_call / function_response.
+        val contents = JSONArray()
+        for (msg in history) {
+            val role = if (msg.role == ChatMessage.Role.USER) "user" else "model"
+            contents.put(JSONObject().apply {
+                put("role", role)
+                put("parts", JSONArray().put(JSONObject().put("text", msg.contextContent)))
+            })
+        }
+        contents.put(JSONObject().apply {
+            put("role", "user")
+            put("parts", geminiUserParts(newUserMessage, imageBytes))
+        })
+
+        repeat(MAX_TOOL_ROUNDS) {
+            val body = JSONObject().apply {
+                put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemPrompt))))
+                put("contents", contents)
+                put("tools", JSONArray().put(toolsObj))
+            }
+            val raw = send(body)
+            val json = runCatching { JSONObject(raw) }.getOrNull() ?: throw AiError.InvalidResponse
+            val candidate = json.optJSONArray("candidates")?.optJSONObject(0) ?: throw AiError.InvalidResponse
+            val content = candidate.optJSONObject("content") ?: throw AiError.InvalidResponse
+            val parts = content.optJSONArray("parts") ?: throw AiError.InvalidResponse
+
+            val functionCalls = mutableListOf<JSONObject>()
+            val texts = StringBuilder()
+            for (i in 0 until parts.length()) {
+                val part = parts.optJSONObject(i) ?: continue
+                part.optJSONObject("functionCall")?.let { functionCalls.add(it) }
+                part.optString("text").takeIf { it.isNotEmpty() }?.let { texts.append(it) }
+            }
+            if (functionCalls.isNotEmpty()) {
+                contents.put(JSONObject().apply { put("role", "model"); put("parts", parts) })
+                val responseParts = JSONArray()
+                for (call in functionCalls) {
+                    val name = call.optString("name").takeIf { it.isNotEmpty() } ?: continue
+                    val args = call.optJSONObject("args") ?: JSONObject()
+                    val resultStr = tools.execute(name, args).let { result ->
+                        maxToolResultChars?.let { ToolResultLimiter.fit(result, it) } ?: result
+                    }
+                    val resultObj = runCatching { JSONObject(resultStr) }.getOrNull() ?: JSONObject()
+                    responseParts.put(JSONObject().apply {
+                        put("functionResponse", JSONObject().apply {
+                            put("name", name)
+                            put("response", JSONObject().put("content", resultObj))
+                            call.optString("id").takeIf { it.isNotEmpty() }?.let { put("id", it) }
+                        })
+                    })
+                }
+                contents.put(JSONObject().apply { put("role", "user"); put("parts", responseParts) })
+                return@repeat
+            }
+            val combined = texts.toString().trim()
+            if (combined.isNotEmpty()) return combined
+            throw AiError.InvalidResponse
+        }
+        throw AiError.Api("Coach exceeded the tool-call round limit. Try rephrasing your question.")
+    }
+
+    private fun openAIUserContent(text: String, imageBytes: ByteArray?): Any {
+        if (imageBytes == null) return text
+        return JSONArray().apply {
+            put(JSONObject().put("type", "text").put("text", text))
+            put(
+                JSONObject()
+                    .put("type", "image_url")
+                    .put(
+                        "image_url",
+                        JSONObject().put("url", "data:image/jpeg;base64,${base64(imageBytes)}")
+                    )
+            )
+        }
+    }
+
+    private fun anthropicUserContent(text: String, imageBytes: ByteArray?): Any {
+        if (imageBytes == null) return text
+        return JSONArray().apply {
+            put(JSONObject().put("type", "text").put("text", text))
+            put(
+                JSONObject()
+                    .put("type", "image")
+                    .put(
+                        "source",
+                        JSONObject()
+                            .put("type", "base64")
+                            .put("media_type", "image/jpeg")
+                            .put("data", base64(imageBytes))
+                    )
+            )
+        }
+    }
+
+    private fun geminiUserParts(text: String, imageBytes: ByteArray?): JSONArray =
+        JSONArray().apply {
+            imageBytes?.let {
+                put(
+                    JSONObject().put(
+                        "inlineData",
+                        JSONObject()
+                            .put("mimeType", "image/jpeg")
+                            .put("data", base64(it))
+                    )
+                )
+            }
+            put(JSONObject().put("text", text))
+        }
+
+    private fun base64(bytes: ByteArray): String =
+        Base64.getEncoder().encodeToString(bytes)
+
+    @Suppress("unused")
+    private fun Instant.toLocalDateInZone() = this.atZone(ZoneId.systemDefault()).toLocalDate()
+
+    @Suppress("unused")
+    private val dateFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d").withZone(ZoneId.systemDefault())
+
+    companion object {
+        private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
+        private const val MAX_TOOL_ROUNDS = 6
+    }
+}
